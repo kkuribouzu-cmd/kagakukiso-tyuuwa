@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>化学基礎 中和クイズ</title>
+<style>
+:root{color-scheme:light;--ink:#19323b;--muted:#48636d;--line:#cbd9de;--accent:#00675d;--dark:#004d46;--paper:#fff;--bg:#edf4f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:clamp(18px,5vw,54px) clamp(14px,4vw,32px)}
+header{margin-bottom:24px}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:clamp(1.75rem,6vw,2.8rem);line-height:1.2;letter-spacing:.02em}
+.subtitle,.muted{color:var(--muted)}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,4vw,32px);box-shadow:0 8px 28px #18353e0b}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:22px}
+.controls label{display:grid;gap:4px}
+button,select{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:9px 14px}
+button{cursor:pointer;font-weight:650;text-align:left}
+button:hover:not(:disabled){border-color:var(--accent);background:#e8f3f1}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover:not(:disabled){background:var(--dark);border-color:var(--dark)}
+button:focus-visible,select:focus-visible{outline:3px solid #2678a4;outline-offset:3px}
+button:disabled{cursor:default;opacity:1}
+.grid,.choices{display:grid;gap:10px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.category{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.count{color:var(--muted);white-space:nowrap;font-size:.88rem}
+.topline{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+progress{width:100%;height:10px;accent-color:var(--accent);display:block;margin:10px 0 22px}
+#question{font-size:clamp(1.15rem,4vw,1.4rem);white-space:pre-line;overflow-wrap:anywhere}
+.choice{width:100%;min-height:49px;display:flex;gap:12px;align-items:baseline;overflow-wrap:anywhere}
+.choice .letter{flex:0 0 1.2em;color:var(--muted)}
+.valid{background:#e5f5eb;border-color:#248057}
+.invalid{background:#fcebe8;border-color:#b64636}
+#feedback{margin-top:16px;padding:14px 16px;border-radius:10px;background:#edf4f4}
+#feedback p:last-child{margin-bottom:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.review{padding-left:24px}
+.review li{margin-bottom:12px}
+#curve-figure{margin:0 0 14px;background:#f8fbfb;border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center;width:fit-content;max-width:100%}
+#curve{display:block;max-width:100%;height:auto;margin:auto}
+figcaption{color:var(--muted);font-size:.8rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>化学基礎 中和クイズ</h1>
+<p id="overview" class="subtitle"></p>
+</header>
+<noscript>クイズを解くには、JavaScriptを有効にしてください。</noscript>
+<section class="panel" id="menu" aria-labelledby="menu-heading">
+<h2 id="menu-heading" tabindex="-1">出題範囲を選ぶ</h2>
+<div class="controls">
+<label>全範囲の出題数
+<select id="amount"><option value="10">10問</option><option value="20">20問</option><option value="all">全問</option></select></label>
+<button class="primary" id="random">全範囲から出題</button>
+</div>
+<div class="grid" id="categories"></div>
+</section>
+<section class="panel" id="quiz" hidden aria-labelledby="question">
+<div class="topline muted"><span id="topic"></span><span id="position"></span></div>
+<progress id="progress" aria-label="クイズの進行状況"></progress>
+<h2 id="question" tabindex="-1"></h2>
+<figure id="curve-figure" hidden>
+<canvas id="curve" width="390" height="275" role="img"></canvas>
+<figcaption>滴定曲線の模式図（25 ℃）</figcaption>
+</figure>
+<div id="choices" class="choices"></div>
+<div id="feedback" aria-live="polite" hidden>
+<p><strong id="judgment"></strong></p>
+<p id="explanation"></p>
+</div>
+<div class="actions">
+<button class="primary" id="next" hidden>次の問題へ</button>
+<button data-menu>範囲選択へ</button>
+</div>
+</section>
+<section class="panel" id="result" hidden aria-labelledby="result-heading">
+<h2 id="result-heading" tabindex="-1">結果</h2>
+<p id="score" role="status"></p>
+<div class="actions">
+<button class="primary" id="retry" hidden>間違えた問題を解き直す</button>
+<button data-menu>範囲選択へ</button>
+</div>
+<div id="review-area" hidden>
+<h3>間違えた問題の復習</h3>
+<ol id="review" class="review"></ol>
+</div>
+</section>
+</main>
+<script id="question-data" type="application/json">
+{
+ "基本用語": [
+  [
+   "水溶液中でイオンが生じることを何というか。",
+   "電離",
+   "中和",
+   "融解",
+   "蒸留",
+   "たとえばHClは水中で電離し、H⁺とCl⁻を生じる。",
+   null
+  ],
+  [
+   "水溶液中でH⁺を生じる物質を何というか。",
+   "酸",
+   "塩基",
+   "指示薬",
+   "溶媒",
+   "アレニウスの定義では、水中でH⁺を生じる物質が酸。",
+   null
+  ],
+  [
+   "水溶液中でOH⁻を生じる物質を何というか。",
+   "塩基",
+   "酸",
+   "溶媒",
+   "指示薬",
+   "アレニウスの定義では、水中でOH⁻を生じる物質が塩基。",
+   null
+  ],
+  [
+   "酸から生じたH⁺と塩基から生じたOH⁻が水をつくる反応を何というか。",
+   "中和",
+   "電離",
+   "蒸発",
+   "凝固",
+   "H⁺＋OH⁻ → H₂O が中和の基本。",
+   null
+  ],
+  [
+   "イオンの最も簡単な個数比を表す式を何というか。",
+   "組成式",
+   "反応式",
+   "電子式",
+   "構造式",
+   "NaClはNa⁺とCl⁻の個数比が1：1であることを表す。",
+   null
+  ],
+  [
+   "pHは何を表す指標か。",
+   "酸性・塩基性の程度",
+   "溶液の体積",
+   "溶液の温度",
+   "塩の質量",
+   "pHが小さいほど酸性が強く、大きいほど塩基性が強い。",
+   null
+  ],
+  [
+   "pHによって色が変わる試薬を何というか。",
+   "pH指示薬",
+   "標準溶液",
+   "触媒",
+   "乾燥剤",
+   "色の変化から液性や滴定の終点を判断できる。",
+   null
+  ],
+  [
+   "中和滴定で用いる「標準溶液」とは何か。",
+   "濃度が正確に分かっている溶液",
+   "体積が必ず100 mLの溶液",
+   "pHが必ず7の溶液",
+   "色が必ず無色の溶液",
+   "既知の濃度と滴下量から、試料の濃度を求められる。",
+   null
+  ],
+  [
+   "中和滴定の「当量点」とは何か。",
+   "酸と塩基が反応式の量の比でちょうど反応する点",
+   "滴下を始めた点",
+   "指示薬を加えた点",
+   "ビュレットが空になった点",
+   "当量点のpHは、酸や塩基の組合せで変わる。",
+   null
+  ],
+  [
+   "中和滴定で、指示薬の色を目安に滴下を止めた点を何というか。",
+   "終点",
+   "始点",
+   "凝固点",
+   "沸点",
+   "指示薬の変色で、当量点の近くに達したと判断する。",
+   null
+  ],
+  [
+   "「共洗い」とはどんな操作か。",
+   "器具を使用する溶液で少量すすぐ",
+   "器具を蒸留水だけで洗う",
+   "器具を加熱して乾かす",
+   "器具を同時に水へ浸す",
+   "残った水を溶液で置き換え、液が薄まるのを防ぐ。",
+   null
+  ],
+  [
+   "中和滴定で直接求める量はどれか。",
+   "中和に必要な溶液の体積",
+   "試料の沸点",
+   "試料の密度",
+   "試料中の水の質量",
+   "中和に必要な滴下量を測り、濃度の計算に使う。",
+   null
+  ]
+ ],
+ "組成式": [
+  [
+   "Na⁺とSO₄²⁻からなる塩の組成式はどれか。",
+   "Na₂SO₄",
+   "NaSO₄",
+   "Na(SO₄)₂",
+   "Na₂(SO₄)₂",
+   "Na⁺が2個で、SO₄²⁻の電荷を打ち消す。",
+   null
+  ],
+  [
+   "Ca²⁺とNO₃⁻からなる塩の組成式はどれか。",
+   "Ca(NO₃)₂",
+   "CaNO₃",
+   "Ca₂NO₃",
+   "Ca₂(NO₃)₂",
+   "Ca²⁺1個にNO₃⁻が2個必要。",
+   null
+  ],
+  [
+   "Al³⁺とSO₄²⁻からなる塩の組成式はどれか。",
+   "Al₂(SO₄)₃",
+   "Al₃(SO₄)₂",
+   "AlSO₄",
+   "Al(SO₄)₃",
+   "正負の電荷がそれぞれ6になるように組み合わせる。",
+   null
+  ],
+  [
+   "NH₄⁺とCO₃²⁻からなる塩の組成式はどれか。",
+   "(NH₄)₂CO₃",
+   "NH₄CO₃",
+   "NH₄(CO₃)₂",
+   "(NH₄)₂(CO₃)₂",
+   "NH₄⁺2個とCO₃²⁻1個を組み合わせる。",
+   null
+  ],
+  [
+   "Ca²⁺とHCO₃⁻からなる塩の組成式はどれか。",
+   "Ca(HCO₃)₂",
+   "CaHCO₃",
+   "Ca₂HCO₃",
+   "CaCO₃",
+   "Ca²⁺1個には、HCO₃⁻が2個必要。",
+   null
+  ],
+  [
+   "MgOの組成式が表すものはどれか。",
+   "Mg²⁺とO²⁻の最も簡単な個数比",
+   "結晶全体のイオンの個数",
+   "MgとOの質量比",
+   "Mg²⁺とO²⁻の電荷の合計",
+   "組成式では、構成粒子の個数比を最も簡単な整数比で示す。",
+   null
+  ],
+  [
+   "K⁺とPO₄³⁻からなる塩の組成式はどれか。",
+   "K₃PO₄",
+   "KPO₄",
+   "K(PO₄)₃",
+   "K₂PO₄",
+   "PO₄³⁻1個にK⁺が3個必要。",
+   null
+  ],
+  [
+   "Al³⁺とNO₃⁻からなる塩の組成式はどれか。",
+   "Al(NO₃)₃",
+   "AlNO₃",
+   "Al₃NO₃",
+   "Al₂(NO₃)₃",
+   "Al³⁺1個にNO₃⁻が3個必要。",
+   null
+  ],
+  [
+   "NH₄⁺とSO₄²⁻からなる塩の組成式はどれか。",
+   "(NH₄)₂SO₄",
+   "NH₄SO₄",
+   "NH₄(SO₄)₂",
+   "(NH₄)₂(SO₄)₂",
+   "NH₄⁺2個とSO₄²⁻1個で電荷が打ち消し合う。",
+   null
+  ],
+  [
+   "Ca²⁺とCO₃²⁻の個数比として最も簡単なものはどれか。",
+   "1：1",
+   "1：2",
+   "2：1",
+   "2：3",
+   "正負の電荷の大きさが等しいので、1：1で組み合わさる。",
+   null
+  ],
+  [
+   "NaClの物質名はどれか。",
+   "塩化ナトリウム",
+   "塩化カリウム",
+   "硝酸ナトリウム",
+   "水酸化ナトリウム",
+   "Na⁺とCl⁻からなる。",
+   null
+  ],
+  [
+   "KNO₃の物質名はどれか。",
+   "硝酸カリウム",
+   "硝酸ナトリウム",
+   "塩化カリウム",
+   "炭酸カリウム",
+   "K⁺と硝酸イオンNO₃⁻からなる。",
+   null
+  ],
+  [
+   "CaCl₂の物質名はどれか。",
+   "塩化カルシウム",
+   "塩化マグネシウム",
+   "硝酸カルシウム",
+   "炭酸カルシウム",
+   "Ca²⁺とCl⁻からなる。",
+   null
+  ],
+  [
+   "CaCO₃の物質名はどれか。",
+   "炭酸カルシウム",
+   "炭酸マグネシウム",
+   "硫酸カルシウム",
+   "水酸化カルシウム",
+   "Ca²⁺と炭酸イオンCO₃²⁻からなる。",
+   null
+  ],
+  [
+   "Na₂SO₄の物質名はどれか。",
+   "硫酸ナトリウム",
+   "亜硫酸ナトリウム",
+   "硫酸カリウム",
+   "硫酸水素ナトリウム",
+   "Na⁺と硫酸イオンSO₄²⁻からなる。",
+   null
+  ],
+  [
+   "NaHSO₄の物質名はどれか。",
+   "硫酸水素ナトリウム",
+   "硫酸ナトリウム",
+   "亜硫酸水素ナトリウム",
+   "炭酸水素ナトリウム",
+   "Na⁺と硫酸水素イオンHSO₄⁻からなる。",
+   null
+  ],
+  [
+   "NaHCO₃の物質名はどれか。",
+   "炭酸水素ナトリウム",
+   "炭酸ナトリウム",
+   "硫酸水素ナトリウム",
+   "炭酸水素カリウム",
+   "Na⁺と炭酸水素イオンHCO₃⁻からなる。",
+   null
+  ],
+  [
+   "NH₄Clの物質名はどれか。",
+   "塩化アンモニウム",
+   "塩化ナトリウム",
+   "硝酸アンモニウム",
+   "硫酸アンモニウム",
+   "アンモニウムイオンNH₄⁺とCl⁻からなる。",
+   null
+  ],
+  [
+   "(NH₄)₂SO₄の物質名はどれか。",
+   "硫酸アンモニウム",
+   "硝酸アンモニウム",
+   "炭酸アンモニウム",
+   "硫酸ナトリウム",
+   "NH₄⁺と硫酸イオンSO₄²⁻からなる。",
+   null
+  ],
+  [
+   "CH₃COONaの物質名はどれか。",
+   "酢酸ナトリウム",
+   "炭酸ナトリウム",
+   "酢酸カリウム",
+   "炭酸水素ナトリウム",
+   "酢酸イオンCH₃COO⁻とNa⁺からなる。",
+   null
+  ],
+  [
+   "Ca(OH)₂の物質名はどれか。",
+   "水酸化カルシウム",
+   "水酸化マグネシウム",
+   "酸化カルシウム",
+   "炭酸カルシウム",
+   "Ca²⁺と水酸化物イオンOH⁻からなる。",
+   null
+  ],
+  [
+   "Al₂(SO₄)₃の物質名はどれか。",
+   "硫酸アルミニウム",
+   "硝酸アルミニウム",
+   "硫酸マグネシウム",
+   "水酸化アルミニウム",
+   "Al³⁺と硫酸イオンSO₄²⁻からなる。",
+   null
+  ]
+ ],
+ "酸性塩・塩基性塩": [
+  [
+   "酸性塩はどれか。",
+   "NaHSO₄",
+   "Na₂SO₄",
+   "NaCl",
+   "KNO₃",
+   "HSO₄⁻には、硫酸に由来する電離可能なHが残っている。",
+   null
+  ],
+  [
+   "塩基性塩はどれか。",
+   "Mg(OH)Cl",
+   "MgCl₂",
+   "NaHCO₃",
+   "CH₃COONa",
+   "Mg(OH)Clには、塩基に由来するOHが残っている。",
+   null
+  ],
+  [
+   "正塩はどれか。",
+   "Na₂CO₃",
+   "NaHCO₃",
+   "KHSO₄",
+   "Mg(OH)Cl",
+   "Na₂CO₃には、酸由来の電離可能なHや塩基由来のOHが残っていない。",
+   null
+  ],
+  [
+   "H₂SO₄＋NaOH → X＋H₂O（係数はすべて1）。Xはどれか。",
+   "NaHSO₄",
+   "Na₂SO₄",
+   "Na₂SO₃",
+   "NaHCO₃",
+   "式の係数はすべて1。H₂SO₄が放出できるH⁺のうち1個分が中和される。",
+   null
+  ],
+  [
+   "Mg(OH)₂＋HCl → X＋H₂O（係数はすべて1）。Xはどれか。",
+   "Mg(OH)Cl",
+   "MgCl₂",
+   "MgO",
+   "MgH₂",
+   "式の係数はすべて1。Mg(OH)₂のOHが1つ残る。",
+   null
+  ],
+  [
+   "CH₃COONaは何塩か。",
+   "正塩",
+   "酸性塩",
+   "塩基性塩",
+   "この式から分類できない",
+   "酢酸の–COOHのHはNaに置き換わっている。CH₃のHは分類に使わない。",
+   null
+  ],
+  [
+   "KHSO₄は何塩か。",
+   "酸性塩",
+   "塩基性塩",
+   "正塩",
+   "分類できない",
+   "HSO₄⁻に電離可能なHが残っている。",
+   null
+  ],
+  [
+   "NaH₂PO₄は何塩か。",
+   "酸性塩",
+   "塩基性塩",
+   "正塩",
+   "分類できない",
+   "H₂PO₄⁻にはリン酸由来の電離可能なHが残る。",
+   null
+  ],
+  [
+   "Ca(OH)Clは何塩か。",
+   "塩基性塩",
+   "酸性塩",
+   "正塩",
+   "分類できない",
+   "水酸化カルシウムに由来するOHが残っている。",
+   null
+  ],
+  [
+   "H₂SO₄と十分な量のKOHを反応させる。硫酸のH⁺がすべて中和されると、何塩ができるか。",
+   "正塩",
+   "酸性塩",
+   "塩基性塩",
+   "塩はできない",
+   "生じるK₂SO₄には酸由来の電離可能なHも塩基由来のOHも残らない。",
+   null
+  ]
+ ],
+ "塩の液性": [
+  [
+   "NaCl水溶液の液性はどれか。",
+   "中性",
+   "酸性",
+   "塩基性",
+   "濃度が分からないと決まらない",
+   "NaClは強酸HClと強塩基NaOHからできる塩。",
+   null
+  ],
+  [
+   "NH₄Cl水溶液の液性はどれか。",
+   "酸性",
+   "中性",
+   "塩基性",
+   "温度が25 ℃なら判断できない",
+   "NH₄⁺が水にH⁺を与え、H₃O⁺が生じる。",
+   null
+  ],
+  [
+   "CH₃COONa水溶液の液性はどれか。",
+   "塩基性",
+   "酸性",
+   "中性",
+   "水に溶けない",
+   "CH₃COO⁻が水からH⁺を受け取り、OH⁻が生じる。",
+   null
+  ],
+  [
+   "NaHCO₃の分類と水溶液の液性はどれか。",
+   "酸性塩・塩基性",
+   "酸性塩・酸性",
+   "正塩・中性",
+   "塩基性塩・塩基性",
+   "HCO₃⁻には電離できるHが残る。水との反応ではH⁺を受け取るはたらきが優勢。",
+   null
+  ],
+  [
+   "NH₄ClとKClの水溶液を比べる。酸性を示すのはどれか。",
+   "NH₄Clのみ",
+   "KClのみ",
+   "両方",
+   "どちらも示さない",
+   "NH₄⁺は水にH⁺を与える。KClは強酸と強塩基からできる塩で、水溶液は中性。",
+   null
+  ],
+  [
+   "KNO₃水溶液の液性はどれか。",
+   "中性",
+   "酸性",
+   "塩基性",
+   "どの液性にもならない",
+   "KNO₃は強酸HNO₃と強塩基KOHからできる塩。",
+   null
+  ],
+  [
+   "NH₄NO₃水溶液の液性はどれか。",
+   "酸性",
+   "中性",
+   "塩基性",
+   "濃度によって必ず中性になる",
+   "NH₄⁺が水にH⁺を与えるので、酸性を示す。",
+   null
+  ],
+  [
+   "炭酸と水酸化カリウムからできるK₂CO₃を水に溶かす。液性はどれか。",
+   "塩基性",
+   "酸性",
+   "中性",
+   "常にpHが7になる",
+   "弱酸の炭酸と強塩基のKOHからできる塩で、CO₃²⁻は水からH⁺を受け取る。",
+   null
+  ],
+  [
+   "水溶液が塩基性を示す塩はどれか。",
+   "CH₃COOK",
+   "KCl",
+   "NaNO₃",
+   "NH₄Cl",
+   "酢酸イオンが水と反応してOH⁻を生じる。",
+   null
+  ],
+  [
+   "「酸性塩」の分類に使うものはどれか。",
+   "化学式に残る電離可能なH",
+   "水溶液のpH",
+   "水溶液の色",
+   "水への溶けやすさ",
+   "酸性塩は組成による分類。水溶液の液性は、溶けたイオンと水の反応で決まる。",
+   null
+  ]
+ ],
+ "中和滴定の器具・手順": [
+  [
+   "滴下した液の体積を読む器具はどれか。",
+   "ビュレット",
+   "ホールピペット",
+   "メスフラスコ",
+   "コニカルビーカー",
+   "ビュレットで滴下量を調整し、目盛りの差から体積を読む。",
+   null
+  ],
+  [
+   "試料を正確に10.00 mL取る器具はどれか。",
+   "10 mLホールピペット",
+   "100 mLビーカー",
+   "100 mLメスフラスコ",
+   "こまごめピペット",
+   "ホールピペットの標線を使って、一定体積を正確に取る。",
+   null
+  ],
+  [
+   "標準溶液を正確に250 mL調製する器具はどれか。",
+   "250 mLメスフラスコ",
+   "250 mLビーカー",
+   "ホールピペット",
+   "ビュレット",
+   "メスフラスコの標線まで溶媒を加え、溶液の体積を合わせる。",
+   null
+  ],
+  [
+   "蒸留水ですすいだ後、使用する溶液で共洗いする組はどれか。",
+   "ビュレットとホールピペット",
+   "メスフラスコとコニカルビーカー",
+   "ビュレットとメスフラスコ",
+   "ホールピペットとコニカルビーカー",
+   "内壁に残った水で、滴下液や採取する試料が薄まるのを防ぐ。",
+   null
+  ],
+  [
+   "ビュレットの先に気泡がある。滴定前にどうするか。",
+   "少量の液を流して気泡を追い出す",
+   "気泡がある状態で初めの目盛りを読む",
+   "先端に蒸留水を入れる",
+   "目盛りを0に合わせるだけでよい",
+   "先端に液を満たしてから初めの目盛りを読む。",
+   null
+  ],
+  [
+   "無色透明な液のビュレット目盛りはどこで読むか。",
+   "目を液面の高さに合わせ、くぼみの最下部を読む",
+   "斜め上から液面の端を読む",
+   "斜め下からくぼみの最下部を読む",
+   "目を液面の高さに合わせ、液面の最上部を読む",
+   "目線を水平にして、メニスカスの最下部を読む。",
+   null
+  ],
+  [
+   "フェノールフタレインを加えた酸にNaOHを滴下する。終点の目安はどれか。",
+   "振り混ぜても淡い赤色が残る",
+   "滴の周りだけ一瞬赤くなる",
+   "濃い赤色になるまで滴下する",
+   "気泡が出始める",
+   "終点付近は一滴ずつ加える。局所的な色が混ぜて消える間は、滴定を続ける。",
+   null
+  ],
+  [
+   "ビュレットの初めの目盛りが1.20 mL、終わりが16.85 mL。滴下量はどれか。",
+   "15.65 mL",
+   "16.85 mL",
+   "18.05 mL",
+   "1.20 mL",
+   "終わりの目盛りから初めの目盛りを引く。",
+   null
+  ],
+  [
+   "試料を入れたコニカルビーカーに少量の蒸留水を加えた。中和に必要な滴下量はどうなるか。",
+   "変わらない",
+   "増える",
+   "減る",
+   "必ず0になる",
+   "試料は薄まるが、酸や塩基の物質量は変わらない。",
+   null
+  ],
+  [
+   "標準溶液をメスフラスコで調製する。標線の直前からはどう操作するか。",
+   "蒸留水を少しずつ加える",
+   "標準溶液を一気に注ぐ",
+   "指示薬を標線まで加える",
+   "溶液を温めて標線に合わせる",
+   "入れ過ぎを防ぐため、最後は少量ずつ蒸留水を加える。",
+   null
+  ],
+  [
+   "滴下量を正確に読むには、ビュレットをどう固定するか。",
+   "鉛直に固定する",
+   "水平に固定する",
+   "45°に傾ける",
+   "目盛りを読むときだけ取り外す",
+   "ビュレットを鉛直に立て、液面を水平な目線で読む。",
+   null
+  ]
+ ],
+ "滴定曲線・pH指示薬": [
+  [
+   "当量点のpHはおよそいくつか。",
+   "7",
+   "2",
+   "5",
+   "12",
+   "強酸と強塩基の滴定では、25 ℃の当量点でpHは約7。",
+   "strong"
+  ],
+  [
+   "この滴定曲線に合う組はどれか。",
+   "酢酸にNaOHを滴下",
+   "塩酸にNaOHを滴下",
+   "NaOHに塩酸を滴下",
+   "アンモニア水に塩酸を滴下",
+   "pHは上昇し、当量点は7より大きい。弱酸に強塩基を加えた曲線。",
+   "weak"
+  ],
+  [
+   "この滴定に適した指示薬はどれか。",
+   "フェノールフタレイン",
+   "メチルオレンジ",
+   "メチルレッド",
+   "青色リトマス紙",
+   "フェノールフタレインの変色域（約pH 8.3〜10.0）が急変域に重なる。",
+   "weak"
+  ],
+  [
+   "滴下している液はどちらか。",
+   "酸",
+   "塩基",
+   "酸と塩基を交互に",
+   "pHだけでは分からない",
+   "滴下とともにpHが下がるので、酸を加えている。",
+   "base"
+  ],
+  [
+   "この滴定に適した指示薬はどれか。",
+   "メチルレッド",
+   "フェノールフタレイン",
+   "チモールフタレイン",
+   "アリザリンイエローR",
+   "メチルレッドの変色域（約pH 4.4〜6.2）が当量点付近の急変域に重なる。",
+   "base"
+  ],
+  [
+   "メチルオレンジは、酸性側から塩基性側に移ると何色から何色に変わるか。",
+   "赤色から黄色",
+   "黄色から赤色",
+   "無色から赤色",
+   "黄色から青色",
+   "メチルオレンジは酸性側で赤色、塩基性側で黄色。",
+   null
+  ],
+  [
+   "BTB溶液をpH 7付近の水溶液に加えると何色か。",
+   "緑色",
+   "黄色",
+   "青色",
+   "赤色",
+   "BTBは酸性側で黄色、中性付近で緑色、塩基性側で青色。",
+   null
+  ],
+  [
+   "フェノールフタレインは塩酸とNaOH水溶液でそれぞれ何色か。NaOHのpHは10とする。",
+   "無色・赤色",
+   "赤色・無色",
+   "黄色・青色",
+   "赤色・黄色",
+   "フェノールフタレインは酸性側で無色、pH 10では赤色を示す。",
+   null
+  ],
+  [
+   "当量点までの滴下量はおよそ何mLか。",
+   "20 mL",
+   "10 mL",
+   "7 mL",
+   "30 mL",
+   "当量点の真下にある横軸の値を読む。",
+   "strong"
+  ],
+  [
+   "当量点の液性はどれか。",
+   "酸性",
+   "中性",
+   "塩基性",
+   "グラフから読めない",
+   "当量点のpHは約5で、7より小さい。",
+   "base"
+  ],
+  [
+   "塩酸を薄いNaOH水溶液で滴定する。pHは全体としてどう変化するか。",
+   "上がる",
+   "下がる",
+   "一定",
+   "最初からずっと7になる",
+   "OH⁻が酸を中和し、滴下を続けると塩基性になる。",
+   null
+  ],
+  [
+   "青色リトマス紙を酸性の水溶液につけると何色になるか。",
+   "赤色",
+   "青色",
+   "黄色",
+   "無色",
+   "酸性の水溶液は青色リトマス紙を赤色に変える。",
+   null
+  ],
+  [
+   "メチルオレンジの変色域とフェノールフタレインの変色域では、どちらが低いpH側にあるか。",
+   "メチルオレンジ",
+   "フェノールフタレイン",
+   "両方とも同じ",
+   "どちらもpH 7だけで変色する",
+   "メチルオレンジはpH約3.1〜4.4、フェノールフタレインはpH約8.3〜10.0で変色する。",
+   null
+  ]
+ ]
+}
+</script>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const categories = JSON.parse(get('question-data').textContent);
+const all = Object.entries(categories).flatMap(([topic, items]) =>
+  items.map(([prompt, correct, ...rest]) => ({
+    topic, prompt, correct, alternatives: rest.slice(0, 3), explanation: rest[3], graph: rest[4]
+  }))
+);
+get('overview').textContent =
+  '' +
+  Object.keys(categories).length + '分野・' + all.length + '問';
+
+function shuffled(items) {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index--) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [copy[index], copy[swap]] = [copy[swap], copy[index]];
+  }
+  return copy;
+}
+
+let queue = [];
+let index = 0;
+let mistakes = [];
+let answered = false;
+
+function show(screen) {
+  for (const name of ['menu', 'quiz', 'result']) get(name).hidden = name !== screen;
+}
+
+function start(items) {
+  queue = shuffled(items);
+  mistakes = [];
+  index = 0;
+  show('quiz');
+  renderQuestion();
+}
+
+const curves = {
+  strong: [[0,1],[5,1.2],[10,1.5],[15,1.85],[18,2.28],[19.5,2.9],[19.95,3.9],[20,7],[20.05,10.1],[20.5,11.1],[22,11.7],[25,12.05],[30,12.3]],
+  weak: [[0,2.9],[1,3.48],[3,4.0],[5,4.28],[10,4.76],[15,5.24],[18,5.71],[19.5,6.35],[19.95,7.36],[20,8.72],[20.05,10.1],[20.5,11.1],[22,11.7],[25,12.05],[30,12.3]],
+  base: [[0,11.1],[1,10.53],[3,10.0],[5,9.72],[10,9.25],[15,8.77],[18,8.30],[19.5,7.66],[19.95,6.65],[20,5.28],[20.05,3.9],[20.5,2.9],[22,2.32],[25,1.95],[30,1.7]]
+};
+const graphDescriptions = {
+  strong: 'pHは約1から上がる。20 mLで急変し、当量点のpHは約7。',
+  weak: 'pHは約3から上がる。20 mLで急変し、当量点のpHは約9。',
+  base: 'pHは約11から下がる。20 mLで急変し、当量点のpHは約5。'
+};
+
+function drawCurve(key) {
+  const figure = get('curve-figure');
+  figure.hidden = !key;
+  if (!key) return;
+  const canvas = get('curve');
+  canvas.setAttribute('aria-label', graphDescriptions[key]);
+  const context = canvas.getContext('2d');
+  const x = volume => 52 + volume * 10.4;
+  const y = ph => 217 - ph * 13.8;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.font = '14px system-ui, sans-serif';
+  context.fillStyle = '#19323b';
+
+  function line(points, color, width) {
+    context.strokeStyle = color;
+    context.lineWidth = width;
+    context.beginPath();
+    for (const [index, [px, py]] of points.entries()) {
+      if (index === 0) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    }
+    context.stroke();
+  }
+
+  for (const value of [0, 3, 5, 7, 9, 11, 14]) {
+    line([[x(0), y(value)], [x(30), y(value)]], value === 7 ? '#96aab1' : '#dce5e8', 1);
+    context.textAlign = 'right';
+    context.fillText(value, x(0) - 9, y(value) + 5);
+  }
+  context.textAlign = 'center';
+  for (const value of [0, 10, 20, 30]) {
+    line([[x(value), y(0)], [x(value), y(14)]], '#dce5e8', 1);
+    context.fillText(value, x(value), 238);
+  }
+  context.fillText('滴下量（mL）', 208, 262);
+  context.fillText('pH', 25, 20);
+  line([[x(0), y(14)], [x(0), y(0)], [x(30), y(0)]], '#48636d', 1.5);
+  line(curves[key].map(([volume, ph]) => [x(volume), y(ph)]), '#00675d', 2.5);
+  const [, equivalence] = curves[key].find(([volume]) => volume === 20);
+  context.beginPath();
+  context.arc(x(20), y(equivalence), 4, 0, Math.PI * 2);
+  context.fillStyle = '#00675d';
+  context.fill();
+  context.textAlign = 'right';
+  context.fillText('当量点', x(20) - 10, y(equivalence) - 6);
+}
+
+function renderQuestion() {
+  const question = queue[index];
+  answered = false;
+  get('topic').textContent = question.topic;
+  get('position').textContent = (index + 1) + ' / ' + queue.length + '問';
+  get('progress').max = queue.length;
+  get('progress').value = index + 1;
+  get('question').textContent = question.prompt;
+  drawCurve(question.graph);
+  get('choices').replaceChildren();
+  get('feedback').hidden = true;
+  get('next').hidden = true;
+  const options = shuffled([question.correct, ...question.alternatives]);
+  for (const [choiceIndex, text] of options.entries()) {
+    const button = document.createElement('button');
+    const letter = document.createElement('span');
+    const label = document.createElement('span');
+    button.className = 'choice';
+    letter.className = 'letter';
+    letter.textContent = 'ABCD'[choiceIndex];
+    label.textContent = text;
+    button.append(letter, label);
+    button.addEventListener('click', () => answer(question, text, options));
+    get('choices').append(button);
+  }
+  get('question').focus();
+}
+
+function answer(question, selected, options) {
+  if (answered) return;
+  answered = true;
+  const correct = selected === question.correct;
+  if (!correct) mistakes.push(question);
+  for (const [choiceIndex, button] of [...get('choices').children].entries()) {
+    const text = options[choiceIndex];
+    button.disabled = true;
+    if (text === question.correct) button.classList.add('valid');
+    if (!correct && text === selected) button.classList.add('invalid');
+  }
+  get('judgment').textContent = correct ? '正解' : '正解は「' + question.correct + '」です';
+  get('explanation').textContent = question.explanation;
+  get('feedback').hidden = false;
+  get('next').textContent = index + 1 === queue.length ? '結果を見る' : '次の問題へ';
+  get('next').hidden = false;
+}
+
+function finish() {
+  show('result');
+  get('score').textContent = queue.length + '問中 ' + (queue.length - mistakes.length) + '問正解';
+  get('retry').hidden = get('review-area').hidden = mistakes.length === 0;
+  get('review').replaceChildren();
+  for (const question of mistakes) {
+    const item = document.createElement('li');
+    const prompt = document.createElement('strong');
+    const detail = document.createElement('div');
+    prompt.textContent = question.prompt;
+    detail.textContent = '正解　' + question.correct + '。' + question.explanation;
+    item.append(prompt);
+    if (question.graph) {
+      const graphSummary = document.createElement('div');
+      graphSummary.textContent = graphDescriptions[question.graph];
+      item.append(graphSummary);
+    }
+    item.append(detail);
+    get('review').append(item);
+  }
+  get('result-heading').focus();
+}
+
+for (const [topic, questions] of Object.entries(categories)) {
+  const button = document.createElement('button');
+  const count = document.createElement('span');
+  button.className = 'category';
+  count.className = 'count';
+  count.textContent = questions.length + '問';
+  button.append(topic, count);
+  button.addEventListener('click', () => start(all.filter(question => question.topic === topic)));
+  get('categories').append(button);
+}
+get('random').addEventListener('click', () => {
+  const amount = get('amount').value;
+  start(amount === 'all' ? all : shuffled(all).slice(0, Number(amount)));
+});
+get('next').addEventListener('click', () => {
+  index++;
+  if (index === queue.length) finish();
+  else renderQuestion();
+});
+get('retry').addEventListener('click', () => start(mistakes));
+for (const button of document.querySelectorAll('[data-menu]')) {
+  button.addEventListener('click', () => {
+    show('menu');
+    get('menu-heading').focus();
+  });
+}
+</script>
+</body>
+</html>
